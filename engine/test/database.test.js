@@ -385,3 +385,97 @@ test('compaction is refused while a commit is in flight', async () => {
   await first;
   await db.close();
 });
+
+test('commit waits for an asynchronous sink (the IndexedDB shape) before resolving', async () => {
+  const inner = new MemorySink();
+  let landed = 0;
+  const sink = {
+    list: () => inner.list(),
+    read: (name) => inner.read(name),
+    write: (name, bytes) => inner.write(name, bytes),
+    remove: (name) => inner.remove(name),
+    rename: (from, to) => inner.rename(from, to),
+    syncDir: () => inner.syncDir(),
+    open: async (name) => {
+      const handle = await inner.open(name);
+      return {
+        ...handle,
+        size: async () => handle.size(),
+        writeAt: async (offset, bytes) => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          handle.writeAt(offset, bytes);
+          landed += bytes.length;
+        },
+        fsync: async () => {},
+        truncate: async (length) => handle.truncate(length),
+        close: async () => {},
+      };
+    },
+  };
+  const db = await openDatabase({ sink });
+  const before = landed;
+  await db.commit((tx) => tx.put('Product', { id: 'p1', name: 'Café', price: 35 }));
+  assert.ok(landed > before, 'commit resolved before the record bytes landed');
+  await db.close();
+
+  const again = await openDatabase({ sink });
+  assert.equal(again.count('Product'), 1);
+  await again.close();
+});
+
+test('compactEvery compacts from inside commit without tripping the busy guard', async () => {
+  const sink = new MemorySink();
+  const db = await openDatabase({ sink, compactEvery: 2 });
+  await db.commit((tx) => tx.put('Product', { id: 'p1', name: 'Café', price: 35 }));
+  await db.commit((tx) => tx.put('Product', { id: 'p2', name: 'Sopa', price: 55 }));
+  assert.equal(db.logInfo().generation, 2);
+  await db.commit((tx) => tx.put('Product', { id: 'p3', name: 'Agua', price: 30 }));
+  assert.equal(db.count('Product'), 3);
+  await db.close();
+
+  const again = await openDatabase({ sink });
+  assert.equal(again.count('Product'), 3);
+  await again.close();
+});
+
+test('a quota failure mid-commit rejects, stops the instance, and recovery keeps the last good state', async () => {
+  const inner = new MemorySink();
+  let failWrites = false;
+  const sink = {
+    list: () => inner.list(),
+    read: (name) => inner.read(name),
+    write: (name, bytes) => inner.write(name, bytes),
+    remove: (name) => inner.remove(name),
+    rename: (from, to) => inner.rename(from, to),
+    syncDir: () => inner.syncDir(),
+    open: async (name) => {
+      const handle = await inner.open(name);
+      return {
+        ...handle,
+        writeAt: async (offset, bytes) => {
+          if (failWrites) {
+            const error = new Error('quota exceeded');
+            error.name = 'QuotaExceededError';
+            throw error;
+          }
+          handle.writeAt(offset, bytes);
+        },
+      };
+    },
+  };
+  const db = await openDatabase({ sink });
+  await db.commit((tx) => tx.put('Order', { id: 'ord-1', total: 65, sale_date: '2026-12-14', items: [] }));
+  failWrites = true;
+  await assert.rejects(
+    () => db.commit((tx) => tx.put('Order', { id: 'ord-2', total: 35, sale_date: '2026-12-14', items: [] })),
+    /quota exceeded/,
+  );
+  await assert.rejects(() => db.commit((tx) => tx.put('Order', { id: 'ord-3', total: 1 })), /unusable/);
+  await db.close();
+
+  failWrites = false;
+  const again = await openDatabase({ sink });
+  assert.equal(again.count('Order'), 1);
+  assert.equal(again.get('Order', 'ord-1').total, 65);
+  await again.close();
+});

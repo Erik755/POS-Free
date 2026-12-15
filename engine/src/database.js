@@ -120,7 +120,7 @@ export class Database {
   // ---------------------------------------------------------------- recovery
 
   async _recover() {
-    const started = process.hrtime.bigint();
+    const started = performance.now();
     const files = await this.sink.list();
     const logFiles = files
       .map((name) => ({ name, match: LOG_PATTERN.exec(name) }))
@@ -221,9 +221,10 @@ export class Database {
     }
     this.logHandle = await this.sink.open(targetName);
     this.logOffset = lastWasReplayed(lastName, replayNames) ? validEnd : HEADER_BYTES;
-    if (this.logHandle.size() < this.logOffset) {
+    const logSize = await this.logHandle.size();
+    if (logSize < this.logOffset) {
       throw new Error(
-        `recovery: ${targetName} is shorter than the position the snapshot covers (${this.logHandle.size()} < ${this.logOffset})`,
+        `recovery: ${targetName} is shorter than the position the snapshot covers (${logSize} < ${this.logOffset})`,
       );
     }
 
@@ -248,7 +249,7 @@ export class Database {
     this.indexes.rebuild(this.state);
     this.stats.recordsReplayed = replayed;
     this.stats.opens += 1;
-    this.stats.lastRecoveryMs = Number(process.hrtime.bigint() - started) / 1e6;
+    this.stats.lastRecoveryMs = performance.now() - started;
     this.onEvent({ type: 'open', replayed, generation: this.logGeneration, recoveryMs: this.stats.lastRecoveryMs });
     return this;
   }
@@ -256,10 +257,10 @@ export class Database {
   async _truncateLog(name, length, discardedBytes, reason) {
     const handle = await this.sink.open(name);
     try {
-      handle.truncate(length);
-      handle.fsync();
+      await handle.truncate(length);
+      await handle.fsync();
     } finally {
-      handle.close();
+      await handle.close();
     }
     this.stats.discardedBytes += discardedBytes;
     this.stats.truncations += 1;
@@ -325,7 +326,7 @@ export class Database {
       crashPoint('index.update');
       this.commitsSinceCompaction += 1;
       if (this.compactEvery > 0 && this.commitsSinceCompaction >= this.compactEvery) {
-        await this.compact();
+        await this._compact();
       }
       return { committed: true, ops: tx.ops.length, offset: position.offset, bytes: position.bytes };
     } finally {
@@ -339,12 +340,12 @@ export class Database {
     const half = Math.max(1, Math.floor(framed.length / 2));
 
     crashPoint('log.append.before');
-    this.logHandle.writeAt(offset, framed.subarray(0, half));
+    await this.logHandle.writeAt(offset, framed.subarray(0, half));
     crashPoint('log.append.partial');
-    this.logHandle.writeAt(offset + half, framed.subarray(half));
+    await this.logHandle.writeAt(offset + half, framed.subarray(half));
     crashPoint('log.append.after');
     crashPoint('log.flush.before');
-    this.logHandle.fsync();
+    await this.logHandle.fsync();
     crashPoint('log.flush.after');
 
     this.logOffset = offset + framed.length;
@@ -357,6 +358,16 @@ export class Database {
   async compact() {
     if (this.closed) throw new Error('database is closed');
     if (this.busy) throw new Error('cannot compact while a commit is in flight');
+    this.busy = true;
+    try {
+      return await this._compact();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  async _compact() {
+    if (this.closed) throw new Error('database is closed');
     const generation = this.logGeneration;
     const offset = this.logOffset;
     const snapshot = {
@@ -372,14 +383,14 @@ export class Database {
     crashPoint('snapshot.write.before');
     const tmp = await this.sink.open(SNAPSHOT_TMP);
     try {
-      tmp.truncate(0);
+      await tmp.truncate(0);
       const half = Math.max(1, Math.floor(bytes.length / 2));
-      tmp.writeAt(0, bytes.subarray(0, half));
+      await tmp.writeAt(0, bytes.subarray(0, half));
       crashPoint('snapshot.write.partial');
-      tmp.writeAt(half, bytes.subarray(half));
-      tmp.fsync();
+      await tmp.writeAt(half, bytes.subarray(half));
+      await tmp.fsync();
     } finally {
-      tmp.close();
+      await tmp.close();
     }
     crashPoint('snapshot.write.after');
 
@@ -394,7 +405,7 @@ export class Database {
     await this.sink.write(nextName, fileHeader(LOG_MAGIC));
     crashPoint('compaction.newlog.after');
 
-    this.logHandle.close();
+    await this.logHandle.close();
     this.logHandle = await this.sink.open(nextName);
     this.logGeneration = nextGeneration;
     this.logOffset = HEADER_BYTES;
@@ -583,11 +594,11 @@ export class Database {
     this.closed = true;
     if (this.logHandle) {
       try {
-        this.logHandle.fsync();
+        await this.logHandle.fsync();
       } catch {
         // A closed handle is fine; nothing to flush.
       }
-      this.logHandle.close();
+      await this.logHandle.close();
       this.logHandle = null;
     }
   }

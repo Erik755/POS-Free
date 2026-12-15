@@ -139,7 +139,7 @@ npm test                    # node --test test/*.test.js
 node --test test/crash.test.js   # the fault-injection suite alone
 ```
 
-65 tests: 11 on the framing and checksums, 21 on the database, 8 on migrations,
+68 tests: 11 on the framing and checksums, 24 on the database, 8 on migrations,
 25 on crash recovery.
 
 `vitest` is declared in `devDependencies` because the review asks for it.
@@ -203,8 +203,13 @@ slower disk will show a larger number for the same code.
   damage and its log generation is gone, the data is gone. The engine says so
   instead of pretending otherwise.
 - The IndexedDB sink is a thin adapter over the same interface as the filesystem
-  sink. The Node suite covers the filesystem and in-memory sinks; the browser path
-  is exercised by the app, not by `node --test`.
+  sink, and the engine awaits every handle operation, so a commit only resolves
+  after the sink's write completes. The Node suite covers the filesystem and
+  in-memory sinks plus an asynchronous-sink shape and a quota failure; the real
+  browser path is not exercised by `node --test`.
+- In the browser each log file is one IndexedDB value, so appending rewrites the
+  current log generation. Compaction bounds that cost: compacting every few
+  hundred commits keeps an append rewriting at most a few hundred records.
 - A migration's `down` restores exactly the state it replaced for the fields it
   owns. If a later transaction writes one of those fields, the rollback removes it,
   the same as any schema rollback.
