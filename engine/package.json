@@ -1,0 +1,25 @@
+{
+  "name": "@pos-free/engine",
+  "version": "1.0.0",
+  "description": "Crash-safe embedded storage engine: write-ahead log with per-record checksums, fsync on commit, snapshots with log compaction, secondary indexes rebuilt on recovery, versioned migrations with rollback.",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./sink/indexeddb": "./src/sink/indexeddb.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:vitest": "vitest run",
+    "bench": "node bench/bench.js",
+    "verify": "node --test test/*.test.js && node bench/bench.js"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "vitest": "^2.1.9"
+  }
+}
