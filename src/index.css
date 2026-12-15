@@ -1,0 +1,115 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 120 20% 98%;
+    --foreground: 150 30% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 150 30% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 150 30% 10%;
+    --primary: 145 63% 35%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 120 15% 94%;
+    --secondary-foreground: 150 30% 15%;
+    --muted: 120 10% 94%;
+    --muted-foreground: 150 10% 45%;
+    --accent: 30 95% 55%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 120 15% 88%;
+    --input: 120 15% 88%;
+    --ring: 145 63% 35%;
+    --chart-1: 145 63% 35%;
+    --chart-2: 30 95% 55%;
+    --chart-3: 45 95% 55%;
+    --chart-4: 160 50% 45%;
+    --chart-5: 200 60% 50%;
+    --radius: 0.75rem;
+    --font-heading: ui-sans-serif, system-ui, sans-serif;
+    --font-body: ui-sans-serif, system-ui, sans-serif;
+    --font-display: ui-sans-serif, system-ui, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sidebar-background: 145 40% 12%;
+    --sidebar-foreground: 120 10% 90%;
+    --sidebar-primary: 145 63% 45%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 145 30% 20%;
+    --sidebar-accent-foreground: 120 10% 90%;
+    --sidebar-border: 145 20% 22%;
+    --sidebar-ring: 145 63% 45%;
+  }
+
+  .dark {
+    --background: 150 20% 6%;
+    --foreground: 120 10% 95%;
+    --card: 150 15% 10%;
+    --card-foreground: 120 10% 95%;
+    --popover: 150 15% 10%;
+    --popover-foreground: 120 10% 95%;
+    --primary: 145 63% 42%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 150 15% 15%;
+    --secondary-foreground: 120 10% 90%;
+    --muted: 150 10% 15%;
+    --muted-foreground: 120 5% 55%;
+    --accent: 30 95% 55%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 62% 30%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 150 10% 18%;
+    --input: 150 10% 18%;
+    --ring: 145 63% 42%;
+    --chart-1: 145 63% 42%;
+    --chart-2: 30 95% 55%;
+    --chart-3: 45 95% 55%;
+    --chart-4: 160 50% 50%;
+    --chart-5: 200 60% 55%;
+    --sidebar-background: 150 20% 6%;
+    --sidebar-foreground: 120 10% 90%;
+    --sidebar-primary: 145 63% 45%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 150 15% 15%;
+    --sidebar-accent-foreground: 120 10% 90%;
+    --sidebar-border: 150 10% 18%;
+    --sidebar-ring: 145 63% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-body;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.3);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}
+@media print {
+  body * { visibility: hidden !important; }
+  #ticket-cierre, #ticket-cierre *, #ticket-historico, #ticket-historico * {
+    visibility: visible !important;
+  }
+  #ticket-cierre, #ticket-historico {
+    position: absolute !important;
+    left: 0; top: 0; width: 100%;
+  }
+}

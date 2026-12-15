@@ -1,0 +1,20 @@
+{
+  "name": "POS-Free",
+  "short_name": "POS-Free",
+  "description": "Punto de venta abierto y local-first para peque\u00f1os negocios.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#16a34a",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
